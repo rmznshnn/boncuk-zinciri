@@ -120,9 +120,9 @@ const COLORS = [
   { c: "#a45fd6", d: "#56287f", l: "#e8cdfb" }
 ];
 const DIFF = {
-  kolay: { colors: 5, speed: 44, count: 70, grow: 6, rush: 25, guide: true, same: 0.31 },
-  orta:  { colors: 5, speed: 50, count: 80, grow: 6, rush: 28, guide: false, same: 0.28 },
-  zor:   { colors: 6, speed: 57, count: 92, grow: 7, rush: 31, guide: false, same: 0.26 }
+  kolay: { colors: 5, speed: 47, count: 74, grow: 6, rush: 26, guide: true, same: 0.3 },
+  orta:  { colors: 5, speed: 54, count: 86, grow: 6, rush: 29, guide: false, same: 0.27 },
+  zor:   { colors: 6, speed: 63, count: 100, grow: 7, rush: 32, guide: false, same: 0.25 }
 };
 const POWERS = { yavas: { label: "Yavaşlatma", dur: 6 }, geri: { label: "Geri itme", dur: 3 }, bomba: { label: "Bomba" }, nisan: { label: "Nişangâh", dur: 10 } };
 
@@ -165,7 +165,7 @@ function rectSpiral(x0, y0, x1, y1, gap, minHalfW) {
   return c;
 }
 const MAPS = [
-  { name: "Sarmal", shooter: [360, 575], tint: ["#0d2b4a", "#0a1a2e", "#1f5f8b"], build() {
+  { name: "Sarmal", hard: 1.14, shooter: [360, 575], tint: ["#0d2b4a", "#0a1a2e", "#1f5f8b"], build() {
     const cx = 360, cy = 575;
     return PB(360, -20).to(360, 255).fn(t => { const a = -Math.PI / 2 + t * Math.PI * 2 * 2.05, r = 320 - 168 * t; return [cx + Math.cos(a) * r, cy + Math.sin(a) * r]; }, 900).pts;
   } },
@@ -214,7 +214,7 @@ const MAPS = [
     return PB(-20, 170).to(160, 170).fn(wave(170, 160, 560), 200).arc(560, 290, 120, -P / 2, P / 2).fn(wave(410, 560, 160), 200)
       .arc(160, 530, 120, -P / 2, -3 * P / 2).fn(wave(650, 160, 560), 200).pts;
   } },
-  { name: "Girdap", shooter: [360, 620], tint: ["#402510", "#1f1208", "#9a5a22"], build() {
+  { name: "Girdap", hard: 1.14, shooter: [360, 620], tint: ["#402510", "#1f1208", "#9a5a22"], build() {
     const cx = 360, cy = 620, a0 = -5 * Math.PI / 6;
     const st = [cx + Math.cos(a0) * 300, cy + Math.sin(a0) * 300];
     return PB(-20, 678).to(st[0], st[1]).fn(t => { const a = a0 + t * Math.PI * 2 * 1.6, r = 300 - 152 * t; return [cx + Math.cos(a) * r, cy + Math.sin(a) * r]; }, 900).pts;
@@ -347,7 +347,7 @@ function startMap(i) {
   Object.assign(G, { balls: [], shots: [], parts: [], texts: [], score: 0, spawnLeft: D0.count + i * D0.grow, slowT: 0, revT: 0, aimT: 0, chain: 0, coolT: 0, dangerT: 0, t: 0, endT: 0, lastColor: -1 });
   const lenF = clamp(G.path.L / 3000, 0.8, 1.9);
   G.spawnLeft = Math.round(G.spawnLeft * clamp(lenF, 0.8, 1.5));
-  G.total = G.spawnLeft; G.rushLeft = Math.round(D0.rush * clamp(lenF, 0.8, 1.6)); G.speed = D0.speed * (1 + i * 0.045) * lenF;
+  G.total = G.spawnLeft; G.rushLeft = Math.round(D0.rush * clamp(lenF, 0.8, 1.6)); G.speed = D0.speed * (1 + i * 0.045) * lenF * (G.map.hard || 1);
   G.cur = Math.floor(Math.random() * D0.colors); G.next = Math.floor(Math.random() * D0.colors);
   const [sx, sy] = G.map.shooter; G.aim = Math.atan2(posAt(G.path, G.path.L * 0.3).y - sy, posAt(G.path, G.path.L * 0.3).x - sx);
   resize(); bg = renderBackground(i);
@@ -459,7 +459,7 @@ function update(dt) {
   const gaps = [];
   for (let i = 1; i < balls.length; i++) gaps.push(balls[i].s - balls[i - 1].s > D + 1.5);
   let segEnd = 0; while (segEnd < balls.length - 1 && !gaps[segEnd]) segEnd++;
-  for (let i = 0; i <= segEnd && i < balls.length; i++) balls[i].s += (G.revT > 0 ? -110 : v) * dt;
+  for (let i = 0; i <= segEnd && i < balls.length; i++) balls[i].s += (G.revT > 0 ? -66 : v) * dt;
   const pulling = new Set();
   for (let i = 1; i < balls.length; i++) {
     if (!gaps[i - 1]) continue;
