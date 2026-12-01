@@ -1,0 +1,690 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#0d1b2e">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="ikon-192.png">
+<link rel="apple-touch-icon" href="ikon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Boncuk Zinciri</title>
+<style>
+/* Dikey oyun alanı ortada ölçeklenir; menü ve sonuç kartları üstte, üst şeritte puan ve ilerleme */
+:root{
+  --night:#0d1b2e;
+  --tile:#12304f;
+  --ink:#f6f1e7;
+  --mute:#b9c6d6;
+  --gold:#f2b632;
+  --turq:#1fb5a8;
+  --red:#e63946;
+  --glass:rgba(9,20,36,.72);
+  --edge:rgba(255,255,255,.16);
+  --display:"Baloo 2","Trebuchet MS",system-ui,sans-serif;
+  --body:"Inter","Segoe UI",system-ui,sans-serif;
+  color-scheme:dark;
+}
+html,body{height:100%}
+body{background:var(--night);color:var(--ink);font-family:var(--body);overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+.game{position:fixed;inset:0;display:grid;place-items:center}
+#cv{display:block;touch-action:none;cursor:crosshair}
+.hud{position:absolute;top:calc(8px + env(safe-area-inset-top,0px));left:max(10px,env(safe-area-inset-left,0px));right:max(10px,env(safe-area-inset-right,0px));display:flex;align-items:center;gap:8px;pointer-events:none}
+.pill{background:var(--glass);border:1px solid var(--edge);border-radius:999px;padding:3px 12px;font-family:var(--display);font-weight:800;font-size:18px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.pill small{font-family:var(--body);font-weight:600;font-size:11px;color:var(--mute);margin-right:6px}
+.prog{flex:1;min-width:40px;height:10px;border-radius:6px;background:rgba(255,255,255,.14);overflow:hidden;border:1px solid var(--edge)}
+.prog i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--turq),var(--gold))}
+.iconbtn{pointer-events:auto;font-family:var(--display);font-weight:800;font-size:15px;color:var(--ink);background:var(--glass);border:1px solid var(--edge);border-radius:10px;width:40px;height:36px}
+.overlay{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:safe center;gap:14px;text-align:center;padding:calc(20px + env(safe-area-inset-top,0px)) max(18px,env(safe-area-inset-right,0px)) calc(20px + env(safe-area-inset-bottom,0px)) max(18px,env(safe-area-inset-left,0px));background:rgba(8,16,30,.78);backdrop-filter:blur(3px);overflow-y:auto}
+.overlay h1{font-family:var(--display);font-weight:800;font-size:clamp(40px,11vw,64px);line-height:.95;margin:0;text-wrap:balance}
+.overlay h1 span{color:var(--gold)}
+.overlay p{margin:0;color:var(--mute);max-width:34ch;line-height:1.5;font-size:14px}
+.seg{display:flex;border:1px solid var(--edge);border-radius:10px;overflow:hidden}
+.seg button{font-family:var(--display);font-weight:800;font-size:16px;color:var(--ink);background:transparent;border:0;padding:8px 18px;cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--gold);color:#2a1a00}
+.maps{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;width:min(100%,380px)}
+.map{font-family:var(--body);text-align:left;background:var(--glass);border:1px solid var(--edge);border-radius:10px;padding:8px 10px;color:var(--ink);cursor:pointer;display:flex;flex-direction:column;gap:2px;min-width:0}
+.map b{font-family:var(--display);font-size:16px;line-height:1.1}
+.map span{font-size:11px;color:var(--mute);font-variant-numeric:tabular-nums}
+.map[disabled]{opacity:.38;cursor:default}
+.map.done{border-color:rgba(242,182,50,.6)}
+.big{font-family:var(--display);font-weight:800;font-size:52px;line-height:1;color:var(--gold);font-variant-numeric:tabular-nums}
+.btn{font-family:var(--display);font-weight:800;font-size:20px;background:var(--gold);color:#2a1a00;border:0;border-radius:12px;padding:11px 32px;cursor:pointer;box-shadow:0 4px 0 #9c6c0a}
+.btn.ghost{background:transparent;color:var(--ink);box-shadow:none;border:2px solid var(--edge);font-size:17px;padding:8px 22px}
+.btns{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+.btn:focus-visible,.iconbtn:focus-visible,.map:focus-visible,.seg button:focus-visible{outline:3px solid #fff;outline-offset:3px}
+.help{font-size:13px;color:var(--mute);max-width:36ch;line-height:1.5}
+.help b{color:var(--ink)}
+body{margin:0}
+</style>
+</head>
+<body>
+
+<div class="game">
+  <canvas id="cv"></canvas>
+  <div class="hud" id="hud" hidden>
+    <div class="pill"><small id="mapName">Harita</small><span id="score">0</span></div>
+    <div class="prog"><i id="progBar"></i></div>
+    <button class="iconbtn" id="soundBtn" aria-label="Sesi aç/kapat">♪</button>
+    <button class="iconbtn" id="pauseBtn" aria-label="Duraklat">II</button>
+  </div>
+
+  <div class="overlay" id="menu">
+    <h1>Boncuk<br><span>Zinciri</span></h1>
+    <p>Yolda ilerleyen boncuklara aynı renkte boncuk at. Üç ya da daha fazlası yan yana gelince patlar. Zincir kuyuya ulaşmadan hepsini temizle.</p>
+    <div class="seg" id="diffSeg">
+      <button data-d="kolay" aria-pressed="false">Kolay</button>
+      <button data-d="orta" aria-pressed="true">Orta</button>
+      <button data-d="zor" aria-pressed="false">Zor</button>
+    </div>
+    <div class="maps" id="maps"></div>
+    <p class="help"><b>Nişan al:</b> ekrana dokun ve sürükle, bırakınca atar. <b>Renk değiştir:</b> ortadaki atıcıya dokun.</p>
+  </div>
+
+  <div class="overlay" id="result" hidden>
+    <h1 id="resTitle">Temizlendi!</h1>
+    <div class="big" id="resScore">0</div>
+    <p id="resInfo"></p>
+    <div class="btns">
+      <button class="btn" id="resMain">SONRAKİ HARİTA</button>
+      <button class="btn ghost" id="resAlt">HARİTALAR</button>
+    </div>
+  </div>
+
+  <div class="overlay" id="pause" hidden>
+    <h1>Mola</h1>
+    <div class="btns">
+      <button class="btn" id="resumeBtn">DEVAM</button>
+      <button class="btn ghost" id="restartBtn">BAŞTAN</button>
+      <button class="btn ghost" id="quitBtn">HARİTALAR</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+const $ = id => document.getElementById(id);
+const store = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} } };
+const rand = (a, b) => a + Math.random() * (b - a);
+const pick = a => a[Math.floor(Math.random() * a.length)];
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+const FW = 720, FH = 1080, D = 34, R = 17, STEP = 3;
+const COLORS = [
+  { c: "#e63946", d: "#8f1520", l: "#ffb3b8" },
+  { c: "#2f6fe0", d: "#14327a", l: "#b9d0ff" },
+  { c: "#19b3a6", d: "#0a5f58", l: "#aaf3ea" },
+  { c: "#f2b632", d: "#99690a", l: "#fff0b8" },
+  { c: "#5cb03c", d: "#2b6418", l: "#d2f5bf" },
+  { c: "#a45fd6", d: "#56287f", l: "#e8cdfb" }
+];
+const DIFF = {
+  kolay: { colors: 4, speed: 24, count: 40, grow: 3, rush: 14, guide: true },
+  orta:  { colors: 5, speed: 31, count: 54, grow: 4, rush: 18, guide: false },
+  zor:   { colors: 6, speed: 39, count: 68, grow: 5, rush: 22, guide: false }
+};
+const POWERS = { yavas: { label: "Yavaşlatma", dur: 6 }, geri: { label: "Geri itme", dur: 3 }, bomba: { label: "Bomba" }, nisan: { label: "Nişangâh", dur: 10 } };
+
+function PB(x, y) {
+  const pts = [[x, y]];
+  const last = () => pts[pts.length - 1];
+  const api = {
+    pts,
+    to(x2, y2) { const [x1, y1] = last(); const n = Math.max(1, Math.ceil(Math.hypot(x2 - x1, y2 - y1) / 3)); for (let i = 1; i <= n; i++) pts.push([x1 + (x2 - x1) * i / n, y1 + (y2 - y1) * i / n]); return api; },
+    arc(cx, cy, r, a0, a1) { const n = Math.max(2, Math.ceil(Math.abs(a1 - a0) * r / 3)); for (let i = 1; i <= n; i++) { const a = a0 + (a1 - a0) * i / n; pts.push([cx + Math.cos(a) * r, cy + Math.sin(a) * r]); } return api; },
+    fn(f, n) { for (let i = 1; i <= n; i++) pts.push(f(i / n)); return api; }
+  };
+  return api;
+}
+function rounded(corners, r) {
+  const b = PB(corners[0][0], corners[0][1]);
+  for (let i = 1; i < corners.length; i++) {
+    const p = corners[i], prev = corners[i - 1], next = corners[i + 1];
+    if (!next) { b.to(p[0], p[1]); break; }
+    const d1 = Math.hypot(p[0] - prev[0], p[1] - prev[1]), d2 = Math.hypot(next[0] - p[0], next[1] - p[1]);
+    const rr = Math.min(r, d1 / 2, d2 / 2);
+    const a = [p[0] - (p[0] - prev[0]) / d1 * rr, p[1] - (p[1] - prev[1]) / d1 * rr];
+    const c = [p[0] + (next[0] - p[0]) / d2 * rr, p[1] + (next[1] - p[1]) / d2 * rr];
+    b.to(a[0], a[1]);
+    b.fn(t => [(1 - t) * (1 - t) * a[0] + 2 * (1 - t) * t * p[0] + t * t * c[0], (1 - t) * (1 - t) * a[1] + 2 * (1 - t) * t * p[1] + t * t * c[1]], 14);
+  }
+  return b.pts;
+}
+function rectSpiral(x0, y0, x1, y1, gap, minHalfW) {
+  const c = [[x0, -20], [x0, y1], [x1, y1], [x1, y0]];
+  let l = x0 + gap, t = y0, r = x1 - gap, btm = y1 - gap, dir = 0;
+  while (true) {
+    if (dir === 0) { c.push([l, t]); t += gap; }
+    else if (dir === 1) { c.push([l, btm]); l += gap; }
+    else if (dir === 2) { c.push([r, btm]); btm -= gap; }
+    else { c.push([r, t]); r -= gap; }
+    dir = (dir + 1) % 4;
+    if ((r - l) / 2 < minHalfW) break;
+  }
+  return c;
+}
+const MAPS = [
+  { name: "Sarmal", shooter: [360, 575], tint: ["#0d2b4a", "#0a1a2e", "#1f5f8b"], build() {
+    const cx = 360, cy = 575;
+    return PB(360, -20).to(360, 255).fn(t => { const a = -Math.PI / 2 + t * Math.PI * 2 * 2.05, r = 320 - 168 * t; return [cx + Math.cos(a) * r, cy + Math.sin(a) * r]; }, 900).pts;
+  } },
+  { name: "Yılan", shooter: [360, 945], tint: ["#123d2f", "#0a1f19", "#2b7a5c"], build() {
+    const P = Math.PI;
+    return PB(-20, 130).to(620, 130).arc(620, 210, 80, -P / 2, P / 2).to(100, 290).arc(100, 370, 80, -P / 2, -3 * P / 2)
+      .to(620, 450).arc(620, 530, 80, -P / 2, P / 2).to(100, 610).arc(100, 690, 80, -P / 2, -3 * P / 2).to(560, 770).pts;
+  } },
+  { name: "Kalp", shooter: [360, 640], tint: ["#4a1424", "#240a12", "#8b2f4a"], build() {
+    const s = 19, cx = 360, cy = 600;
+    const hp = t => [cx + s * 16 * Math.pow(Math.sin(t), 3), cy - s * (13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t))];
+    let t0 = 0.3, yMin = 1e9;
+    for (let t = 0.3; t < 1.8; t += 0.002) { const y = hp(t)[1]; if (y < yMin) { yMin = y; t0 = t; } }
+    const t1 = 2 * Math.PI - 0.45, K = 1300;
+    const raw = []; for (let k = 0; k <= K; k++) raw.push(hp(t0 + k / K * (t1 - t0)));
+    const kt = Math.round((Math.PI - t0) / (t1 - t0) * K);
+    const sm = raw.map((p, k) => { const w = Math.round(150 * Math.exp(-Math.pow((k - kt) / 200, 2))); if (w < 1) return p; let x = 0, y = 0, c = 0; for (let j = -w; j <= w; j++) { const q = raw[clamp(k + j, 0, raw.length - 1)]; x += q[0]; y += q[1]; c++; } return [x / c, y / c]; });
+    const [xt, yt] = sm[0], rr = 110;
+    const b = PB(xt - rr, -20).to(xt - rr, yt - rr).arc(xt, yt - rr, rr, Math.PI, Math.PI / 2);
+    for (const p of sm.slice(1)) b.pts.push(p);
+    return b.pts;
+  } },
+  { name: "Salyangoz", shooter: [360, 905], tint: ["#3b2a12", "#1d140a", "#8a6a2a"], build() {
+    const cx = 360, cy = 430;
+    return PB(-20, 430).to(60, 430).fn(t => { const a = Math.PI + t * Math.PI * 2 * 1.75, r = 300 - 190 * t; return [cx + Math.cos(a) * r, cy + Math.sin(a) * r]; }, 900).pts;
+  } },
+  { name: "Zikzak", shooter: [360, 945], tint: ["#25234a", "#121126", "#4d4a96"], build() {
+    const P = Math.PI, amp = 58;
+    const zig = (x0, x1, y, n) => { const c = []; for (let k = 0; k <= n; k++) c.push([x0 + (x1 - x0) * k / n, y + (k === 0 || k === n ? 0 : (k % 2 ? -amp : amp))]); return c; };
+    const add = (b, pts) => { for (const p of pts.slice(1)) b.pts.push(p); };
+    const b1 = rounded(zig(-20, 580, 200, 6), 26), b = PB(b1[0][0], b1[0][1]); add(b, b1);
+    b.arc(580, 330, 130, -P / 2, P / 2); add(b, rounded(zig(580, 140, 460, 6), 26));
+    b.arc(140, 590, 130, -P / 2, -3 * P / 2); add(b, rounded(zig(140, 560, 720, 4), 26));
+    return b.pts;
+  } },
+  { name: "Kare Kuyu", shooter: [360, 575], tint: ["#0e3a40", "#071d20", "#23808a"], build() {
+    return rounded(rectSpiral(60, 140, 660, 1010, 80, 150), 40);
+  } },
+  { name: "Dalgalı Halka", shooter: [360, 570], tint: ["#3a1240", "#1c0920", "#7c3087"], build() {
+    const cx = 360, cy = 570, turns = 1.6;
+    return PB(360, -20).to(360, 570 - 315).fn(t => { const th = t * Math.PI * 2 * turns, a = -Math.PI / 2 + th, r = 315 - 175 * t + 17 * Math.sin(7 * th); return [cx + Math.cos(a) * r, cy + Math.sin(a) * r]; }, 1000).pts;
+  } },
+  { name: "Dalga", shooter: [360, 925], tint: ["#0b3550", "#061a28", "#2a7fb0"], build() {
+    const P = Math.PI, amp = 35;
+    const wave = (y, x0, x1) => t => [x0 + (x1 - x0) * t, y + amp * Math.sin(t * 3 * P)];
+    return PB(-20, 170).to(160, 170).fn(wave(170, 160, 560), 200).arc(560, 290, 120, -P / 2, P / 2).fn(wave(410, 560, 160), 200)
+      .arc(160, 530, 120, -P / 2, -3 * P / 2).fn(wave(650, 160, 560), 200).pts;
+  } },
+  { name: "Girdap", shooter: [360, 620], tint: ["#402510", "#1f1208", "#9a5a22"], build() {
+    const cx = 360, cy = 620, a0 = -5 * Math.PI / 6;
+    const st = [cx + Math.cos(a0) * 300, cy + Math.sin(a0) * 300];
+    return PB(-20, 678).to(st[0], st[1]).fn(t => { const a = a0 + t * Math.PI * 2 * 1.6, r = 300 - 152 * t; return [cx + Math.cos(a) * r, cy + Math.sin(a) * r]; }, 900).pts;
+  } },
+  { name: "Labirent", shooter: [360, 565], tint: ["#1a1a1a", "#0b0b0b", "#6b5a3a"], build() {
+    return rounded(rectSpiral(50, 110, 670, 1030, 66, 120), 33);
+  } }
+];
+function buildPath(raw) {
+  const xs = [], ys = [], cum = [0];
+  for (let i = 0; i < raw.length; i++) { xs.push(raw[i][0]); ys.push(raw[i][1]); if (i) cum.push(cum[i - 1] + Math.hypot(xs[i] - xs[i - 1], ys[i] - ys[i - 1])); }
+  const L = cum[cum.length - 1];
+  const n = Math.floor(L / STEP) + 1, px = new Float32Array(n), py = new Float32Array(n), pa = new Float32Array(n);
+  let j = 0;
+  for (let k = 0; k < n; k++) {
+    const s = k * STEP; while (j < cum.length - 2 && cum[j + 1] < s) j++;
+    const t = (s - cum[j]) / ((cum[j + 1] - cum[j]) || 1);
+    px[k] = xs[j] + (xs[j + 1] - xs[j]) * t; py[k] = ys[j] + (ys[j + 1] - ys[j]) * t;
+  }
+  for (let k = 0; k < n; k++) { const a = Math.max(0, k - 2), b = Math.min(n - 1, k + 2); pa[k] = Math.atan2(py[b] - py[a], px[b] - px[a]); }
+  return { px, py, pa, L: (n - 1) * STEP, n };
+}
+function posAt(path, s) {
+  const f = clamp(s / STEP, 0, path.n - 1), i = Math.floor(f), t = f - i, j = Math.min(path.n - 1, i + 1);
+  return { x: path.px[i] + (path.px[j] - path.px[i]) * t, y: path.py[i] + (path.py[j] - path.py[i]) * t, a: path.pa[i] };
+}
+
+const cv = $("cv"), ctx = cv.getContext("2d");
+let scale = 1, offX = 0, offY = 0, dpr = 1;
+function resize() {
+  const w = window.innerWidth, h = window.innerHeight;
+  scale = Math.min(w / FW, h / FH);
+  const cw = Math.floor(FW * scale), ch = Math.floor(FH * scale);
+  dpr = Math.min(window.devicePixelRatio || 1, 2);
+  cv.style.width = cw + "px"; cv.style.height = ch + "px";
+  cv.width = Math.round(cw * dpr); cv.height = Math.round(ch * dpr);
+  const r = cv.getBoundingClientRect(); offX = r.left; offY = r.top;
+  if (G.map) bg = renderBackground(G.mapIdx);
+}
+window.addEventListener("resize", () => resize());
+
+const sprites = COLORS.map(col => {
+  const c = document.createElement("canvas"); const S = 64; c.width = c.height = S;
+  const g = c.getContext("2d"), r = S / 2 - 2;
+  const gr = g.createRadialGradient(S * 0.38, S * 0.34, r * 0.1, S / 2, S / 2, r);
+  gr.addColorStop(0, col.l); gr.addColorStop(0.35, col.c); gr.addColorStop(1, col.d);
+  g.fillStyle = gr; g.beginPath(); g.arc(S / 2, S / 2, r, 0, 7); g.fill();
+  g.strokeStyle = "rgba(255,255,255,.28)"; g.lineWidth = 2.2; g.beginPath(); g.ellipse(S / 2, S / 2, r * 0.82, r * 0.32, -0.5, 0, 7); g.stroke();
+  g.fillStyle = "rgba(255,255,255,.75)"; g.beginPath(); g.ellipse(S * 0.36, S * 0.3, r * 0.26, r * 0.15, -0.6, 0, 7); g.fill();
+  g.strokeStyle = "rgba(0,0,0,.35)"; g.lineWidth = 1.5; g.beginPath(); g.arc(S / 2, S / 2, r, 0, 7); g.stroke();
+  return c;
+});
+
+function drawStar(g, x, y, r) {
+  g.beginPath();
+  for (let k = 0; k < 16; k++) { const a = k * Math.PI / 8, rr = k % 2 ? r * 0.55 : r; g.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); }
+  g.closePath();
+}
+function renderBackground(mi) {
+  const m = MAPS[mi], path = G.path;
+  const c = document.createElement("canvas"); c.width = cv.width; c.height = cv.height;
+  const g = c.getContext("2d"); g.setTransform(scale * dpr, 0, 0, scale * dpr, 0, 0);
+  const gr = g.createRadialGradient(FW / 2, FH / 2, 100, FW / 2, FH / 2, 760);
+  gr.addColorStop(0, m.tint[0]); gr.addColorStop(1, m.tint[1]);
+  g.fillStyle = gr; g.fillRect(0, 0, FW, FH);
+  g.globalAlpha = 0.16; g.strokeStyle = m.tint[2]; g.lineWidth = 2;
+  for (let y = 0; y <= FH + 90; y += 90) for (let x = (y / 90) % 2 ? 45 : 0; x <= FW + 90; x += 90) { drawStar(g, x, y, 30); g.stroke(); g.beginPath(); g.arc(x, y, 9, 0, 7); g.stroke(); }
+  g.globalAlpha = 1;
+  const stroke = (w, col) => { g.lineWidth = w; g.strokeStyle = col; g.lineJoin = g.lineCap = "round"; g.beginPath(); for (let k = 0; k < path.n; k += 2) k ? g.lineTo(path.px[k], path.py[k]) : g.moveTo(path.px[k], path.py[k]); g.lineTo(path.px[path.n - 1], path.py[path.n - 1]); g.stroke(); };
+  stroke(D + 16, "rgba(0,0,0,.45)"); stroke(D + 10, "#c9a45a"); stroke(D + 4, "#2a1d0e"); stroke(D - 2, "#3d2c16");
+  g.setLineDash([2, 14]); stroke(2, "rgba(242,182,50,.35)"); g.setLineDash([]);
+  const end = posAt(path, path.L);
+  const hg = g.createRadialGradient(end.x, end.y, 4, end.x, end.y, 34);
+  hg.addColorStop(0, "#000"); hg.addColorStop(0.7, "#120a02"); hg.addColorStop(1, "#5a3c12");
+  g.fillStyle = hg; g.beginPath(); g.arc(end.x, end.y, 32, 0, 7); g.fill();
+  g.lineWidth = 5; g.strokeStyle = "#f2b632"; g.beginPath(); g.arc(end.x, end.y, 32, 0, 7); g.stroke();
+  for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4; g.fillStyle = "#19b3a6"; g.beginPath(); g.arc(end.x + Math.cos(a) * 32, end.y + Math.sin(a) * 32, 3.5, 0, 7); g.fill(); }
+  return c;
+}
+
+let audio = null, soundOn = store.get("boncuk-ses") !== "0";
+function beep(f1, f2, dur, type = "sine", vol = 0.1) {
+  if (!soundOn) return;
+  try {
+    audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+    const o = audio.createOscillator(), gn = audio.createGain(), t = audio.currentTime;
+    o.type = type; o.frequency.setValueAtTime(f1, t); o.frequency.exponentialRampToValueAtTime(f2, t + dur);
+    gn.gain.setValueAtTime(vol, t); gn.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    o.connect(gn); gn.connect(audio.destination); o.start(t); o.stop(t + dur);
+  } catch (e) {}
+}
+function buzz(ms) { try { navigator.vibrate?.(ms); } catch (e) {} }
+$("soundBtn").textContent = soundOn ? "♪" : "–";
+$("soundBtn").onclick = () => { soundOn = !soundOn; store.set("boncuk-ses", soundOn ? "1" : "0"); $("soundBtn").textContent = soundOn ? "♪" : "–"; };
+
+let diff = store.get("boncuk-zorluk"); if (!DIFF[diff]) diff = "orta";
+const prog = {};
+for (const d of Object.keys(DIFF)) { try { prog[d] = JSON.parse(store.get("boncuk-ilerleme-" + d) || "null") || { open: 1, best: [] }; } catch (e) { prog[d] = { open: 1, best: [] }; } }
+const saveProg = () => store.set("boncuk-ilerleme-" + diff, JSON.stringify(prog[diff]));
+
+function renderMenu() {
+  document.querySelectorAll("#diffSeg button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.d === diff)));
+  const box = $("maps"); box.innerHTML = "";
+  MAPS.forEach((m, i) => {
+    const b = document.createElement("button"); b.className = "map";
+    const open = i < prog[diff].open, best = prog[diff].best[i];
+    b.disabled = !open; if (best) b.classList.add("done");
+    const t = document.createElement("b"); t.textContent = (i + 1) + ". " + m.name;
+    const s = document.createElement("span"); s.textContent = !open ? "Kilitli" : best ? "Rekor " + best : "Oynanmadı";
+    b.append(t, s);
+    b.onclick = () => startMap(i);
+    box.appendChild(b);
+  });
+}
+document.querySelectorAll("#diffSeg button").forEach(b => b.onclick = () => { diff = b.dataset.d; store.set("boncuk-zorluk", diff); renderMenu(); });
+
+const G = { mode: "menu", map: null, mapIdx: 0, path: null, balls: [], shots: [], parts: [], texts: [], score: 0, aim: -Math.PI / 2, cur: 0, next: 1, spawnLeft: 0, total: 0, rushLeft: 0, slowT: 0, revT: 0, aimT: 0, chain: 0, coolT: 0, dangerT: 0, t: 0, endT: 0 };
+let bg = null;
+
+function colorsInPlay() {
+  const set = new Set(G.balls.map(b => b.c));
+  if (!set.size) for (let i = 0; i < DIFF[diff].colors; i++) set.add(i);
+  return [...set];
+}
+function newShotColor() { return pick(colorsInPlay()); }
+
+function startMap(i) {
+  G.mapIdx = i; G.map = MAPS[i]; G.path = buildPath(G.map.build());
+  const D0 = DIFF[diff];
+  Object.assign(G, { balls: [], shots: [], parts: [], texts: [], score: 0, spawnLeft: D0.count + i * D0.grow, slowT: 0, revT: 0, aimT: 0, chain: 0, coolT: 0, dangerT: 0, t: 0, endT: 0, lastColor: -1 });
+  const lenF = clamp(G.path.L / 3000, 0.8, 1.9);
+  G.spawnLeft = Math.round(G.spawnLeft * clamp(lenF, 0.8, 1.5));
+  G.total = G.spawnLeft; G.rushLeft = Math.round(D0.rush * clamp(lenF, 0.8, 1.6)); G.speed = D0.speed * (1 + i * 0.045) * lenF;
+  G.cur = Math.floor(Math.random() * D0.colors); G.next = Math.floor(Math.random() * D0.colors);
+  const [sx, sy] = G.map.shooter; G.aim = Math.atan2(posAt(G.path, G.path.L * 0.3).y - sy, posAt(G.path, G.path.L * 0.3).x - sx);
+  resize(); bg = renderBackground(i);
+  $("menu").hidden = true; $("result").hidden = true; $("pause").hidden = true; $("hud").hidden = false;
+  $("mapName").textContent = (i + 1) + ". " + G.map.name;
+  G.mode = "play";
+  beep(330, 660, 0.2, "triangle");
+  try { navigator.wakeLock?.request("screen").catch(() => {}); } catch (e) {}
+}
+function toMenu() { G.mode = "menu"; $("menu").hidden = false; $("result").hidden = true; $("pause").hidden = true; $("hud").hidden = true; renderMenu(); }
+function togglePause() {
+  if (G.mode === "play") { G.mode = "pause"; $("pause").hidden = false; }
+  else if (G.mode === "pause") { G.mode = "play"; $("pause").hidden = true; }
+}
+$("pauseBtn").onclick = togglePause; $("resumeBtn").onclick = togglePause;
+$("restartBtn").onclick = () => startMap(G.mapIdx); $("quitBtn").onclick = toMenu;
+document.addEventListener("visibilitychange", () => { if (document.hidden && G.mode === "play") togglePause(); });
+
+function spawnBall() {
+  const D0 = DIFF[diff];
+  let c;
+  if (G.lastColor >= 0 && Math.random() < 0.42) c = G.lastColor;
+  else c = Math.floor(Math.random() * D0.colors);
+  G.lastColor = c;
+  const b = { s: G.balls.length ? G.balls[0].s - D : -D, c, power: null };
+  if (G.total - G.spawnLeft > 8 && Math.random() < 0.045) b.power = pick(["yavas", "geri", "bomba", "nisan"]);
+  G.balls.unshift(b);
+  G.spawnLeft--;
+  if (G.rushLeft > 0) G.rushLeft--;
+}
+
+function runAt(i) {
+  const c = G.balls[i].c; let a = i, b = i;
+  while (a > 0 && G.balls[a - 1].c === c && G.balls[a].s - G.balls[a - 1].s <= D + 1.5) a--;
+  while (b < G.balls.length - 1 && G.balls[b + 1].c === c && G.balls[b + 1].s - G.balls[b].s <= D + 1.5) b++;
+  return [a, b];
+}
+function popRun(a, b) {
+  const gone = G.balls.splice(a, b - a + 1);
+  const n = gone.length, mult = Math.max(1, G.chain);
+  const pts = n * 10 * mult + (n > 3 ? (n - 3) * 20 : 0);
+  G.score += pts;
+  let cx = 0, cy = 0;
+  for (const g of gone) {
+    const p = posAt(G.path, g.s); cx += p.x; cy += p.y;
+    for (let k = 0; k < 9; k++) { const an = Math.random() * 7, v = rand(60, 260); G.parts.push({ x: p.x, y: p.y, vx: Math.cos(an) * v, vy: Math.sin(an) * v, life: rand(0.4, 0.8), c: COLORS[g.c].c }); }
+    if (g.power) activatePower(g.power, p);
+  }
+  G.texts.push({ x: cx / n, y: cy / n, t: 1, txt: "+" + pts + (G.chain > 1 ? "  zincir ×" + G.chain : "") });
+  beep(520 + G.chain * 120, 1100 + G.chain * 160, 0.16, "triangle", 0.12);
+  if (G.chain > 1) buzz(30);
+}
+function activatePower(p, at) {
+  if (p === "yavas") G.slowT = POWERS.yavas.dur;
+  else if (p === "geri") G.revT = POWERS.geri.dur;
+  else if (p === "nisan") G.aimT = POWERS.nisan.dur;
+  else if (p === "bomba") {
+    const hit = [];
+    G.balls.forEach((b, i) => { const q = posAt(G.path, b.s); if (Math.hypot(q.x - at.x, q.y - at.y) < 110) hit.push(i); });
+    for (let k = hit.length - 1; k >= 0; k--) { const b = G.balls[hit[k]]; const q = posAt(G.path, b.s); for (let m = 0; m < 6; m++) { const an = Math.random() * 7; G.parts.push({ x: q.x, y: q.y, vx: Math.cos(an) * 220, vy: Math.sin(an) * 220, life: 0.6, c: "#ffd27a" }); } G.balls.splice(hit[k], 1); G.score += 10; }
+    beep(120, 40, 0.5, "sawtooth", 0.15); buzz(80);
+  }
+  G.texts.push({ x: at.x, y: at.y - 30, t: 1.4, txt: POWERS[p].label + "!", gold: true });
+}
+function checkAt(ball) {
+  const i = G.balls.indexOf(ball); if (i < 0) return false;
+  const [a, b] = runAt(i);
+  if (b - a + 1 >= 3) { popRun(a, b); return true; }
+  return false;
+}
+
+function fire() {
+  if (G.mode !== "play" || G.coolT > 0) return;
+  const [sx, sy] = G.map.shooter;
+  const sp = G.aimT > 0 ? 1500 : 1050;
+  G.shots.push({ x: sx + Math.cos(G.aim) * 46, y: sy + Math.sin(G.aim) * 46, vx: Math.cos(G.aim) * sp, vy: Math.sin(G.aim) * sp, c: G.cur });
+  G.cur = G.next; G.next = newShotColor();
+  if (!colorsInPlay().includes(G.cur)) G.cur = newShotColor();
+  G.coolT = 0.16;
+  beep(380, 220, 0.08, "square", 0.05);
+}
+function swap() { if (G.mode !== "play") return; [G.cur, G.next] = [G.next, G.cur]; beep(600, 800, 0.06, "sine", 0.06); }
+
+function insertShot(shot, hitIdx) {
+  const hb = G.balls[hitIdx], p = posAt(G.path, hb.s);
+  const ahead = (shot.x - p.x) * Math.cos(p.a) + (shot.y - p.y) * Math.sin(p.a) > 0;
+  const nb = { s: ahead ? hb.s + D : hb.s, c: shot.c, power: null, insT: 0.1, fx: shot.x, fy: shot.y, check: true };
+  G.balls.splice(ahead ? hitIdx + 1 : hitIdx, 0, nb);
+  for (let i = 1; i < G.balls.length; i++) if (G.balls[i].s < G.balls[i - 1].s + D) G.balls[i].s = G.balls[i - 1].s + D;
+  beep(300, 260, 0.05, "sine", 0.05);
+}
+
+function update(dt) {
+  G.t += dt;
+  G.coolT = Math.max(0, G.coolT - dt);
+  G.slowT = Math.max(0, G.slowT - dt); G.revT = Math.max(0, G.revT - dt); G.aimT = Math.max(0, G.aimT - dt);
+  const path = G.path, L = path.L, balls = G.balls;
+
+  if (G.spawnLeft > 0 && G.revT <= 0 && (!balls.length || balls[0].s >= 0)) spawnBall();
+
+  const head = balls.length ? balls[balls.length - 1].s : 0;
+  const danger = head > L - 330;
+  G.dangerT = danger ? G.dangerT + dt : 0;
+  let v = G.rushLeft > 0 ? 260 : G.speed;
+  if (G.slowT > 0) v *= 0.35;
+  if (danger && G.rushLeft <= 0) v *= 0.6;
+  if (!balls.length && G.spawnLeft <= 0) v = 0;
+
+  const gaps = [];
+  for (let i = 1; i < balls.length; i++) gaps.push(balls[i].s - balls[i - 1].s > D + 1.5);
+  let segEnd = 0; while (segEnd < balls.length - 1 && !gaps[segEnd]) segEnd++;
+  for (let i = 0; i <= segEnd && i < balls.length; i++) balls[i].s += (G.revT > 0 ? -110 : v) * dt;
+  const pulling = new Set();
+  for (let i = 1; i < balls.length; i++) {
+    if (!gaps[i - 1]) continue;
+    if (balls[i].c === balls[i - 1].c) {
+      let j = i; pulling.add(i);
+      const pull = 380 * dt;
+      while (j < balls.length) { balls[j].s -= pull; if (j + 1 < balls.length && gaps[j]) break; j++; }
+    }
+  }
+  const joined = [];
+  for (let i = 1; i < balls.length; i++) {
+    if (balls[i].s < balls[i - 1].s + D) {
+      if (gaps[i - 1]) joined.push(balls[i]);
+      balls[i].s = balls[i - 1].s + D;
+    }
+  }
+  for (const b of joined) {
+    const i = balls.indexOf(b);
+    if (i > 0 && balls[i - 1].c === b.c) { G.chain++; if (!checkAt(b)) G.chain = 0; }
+  }
+  for (const b of balls) if (b.insT > 0) { b.insT -= dt; if (b.insT <= 0 && b.check) { b.check = false; G.chain = 1; if (!checkAt(b)) G.chain = 0; } }
+
+  for (let k = G.shots.length - 1; k >= 0; k--) {
+    const sh = G.shots[k]; let done = false;
+    const steps = 4;
+    for (let st = 0; st < steps && !done; st++) {
+      sh.x += sh.vx * dt / steps; sh.y += sh.vy * dt / steps;
+      for (let i = 0; i < balls.length; i++) {
+        const b = balls[i]; if (b.s < 0) continue;
+        const p = posAt(path, b.s);
+        if (Math.hypot(p.x - sh.x, p.y - sh.y) < D * 0.92) { insertShot(sh, i); done = true; break; }
+      }
+    }
+    if (done || sh.x < -60 || sh.x > FW + 60 || sh.y < -60 || sh.y > FH + 60) G.shots.splice(k, 1);
+  }
+
+  for (const p of G.parts) { p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= 0.94; p.vy *= 0.94; p.life -= dt; }
+  G.parts = G.parts.filter(p => p.life > 0);
+  for (const t of G.texts) { t.t -= dt; t.y -= 30 * dt; }
+  G.texts = G.texts.filter(t => t.t > 0);
+
+  if (balls.length && balls[balls.length - 1].s >= L - R) { G.mode = "lose"; G.endT = 0; beep(300, 50, 1.2, "sawtooth", 0.15); buzz([100, 80, 200]); }
+  else if (!balls.length && G.spawnLeft <= 0 && !G.shots.length) win();
+}
+function win() {
+  G.mode = "won";
+  const D0 = DIFF[diff], bonus = 1000 + G.mapIdx * 150;
+  G.score += bonus;
+  const pr = prog[diff];
+  const isBest = !pr.best[G.mapIdx] || G.score > pr.best[G.mapIdx];
+  if (isBest) pr.best[G.mapIdx] = G.score;
+  if (pr.open < Math.min(MAPS.length, G.mapIdx + 2)) pr.open = Math.min(MAPS.length, G.mapIdx + 2);
+  saveProg();
+  beep(523, 1046, 0.5, "triangle", 0.15); buzz([60, 60, 120]);
+  $("resTitle").textContent = "Temizlendi!";
+  $("resScore").textContent = G.score;
+  $("resInfo").textContent = "Tamamlama bonusu +" + bonus + (isBest ? ". Yeni rekor!" : ". Rekor: " + pr.best[G.mapIdx]);
+  const last = G.mapIdx >= MAPS.length - 1;
+  $("resMain").textContent = last ? "HARİTALAR" : "SONRAKİ HARİTA";
+  $("resMain").onclick = last ? toMenu : () => startMap(G.mapIdx + 1);
+  $("resAlt").textContent = "TEKRAR"; $("resAlt").onclick = () => startMap(G.mapIdx);
+  setTimeout(() => { $("result").hidden = false; }, 600);
+}
+function lose() {
+  $("resTitle").textContent = "Kuyuya düştü!";
+  $("resScore").textContent = G.score;
+  $("resInfo").textContent = "Zincir kuyuya ulaştı. Bir daha dene.";
+  $("resMain").textContent = "TEKRAR DENE"; $("resMain").onclick = () => startMap(G.mapIdx);
+  $("resAlt").textContent = "HARİTALAR"; $("resAlt").onclick = toMenu;
+  $("result").hidden = false;
+}
+
+function draw() {
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.clearRect(0, 0, cv.width, cv.height);
+  if (!G.path || !bg) { drawMenuBg(); return; }
+  ctx.drawImage(bg, 0, 0);
+  ctx.setTransform(scale * dpr, 0, 0, scale * dpr, 0, 0);
+  const path = G.path;
+  if (G.dangerT > 0) {
+    const e = posAt(path, path.L), a = 0.35 + 0.3 * Math.sin(G.t * 10);
+    ctx.fillStyle = `rgba(230,57,70,${a})`; ctx.beginPath(); ctx.arc(e.x, e.y, 48, 0, 7); ctx.fill();
+  }
+  const [sx, sy] = G.map.shooter;
+  if (DIFF[diff].guide || G.aimT > 0) {
+    let x = sx, y = sy, hitAt = null;
+    for (let k = 0; k < 220; k++) {
+      x += Math.cos(G.aim) * 6; y += Math.sin(G.aim) * 6;
+      if (x < 0 || x > FW || y < 0 || y > FH) break;
+      for (const b of G.balls) { if (b.s < 0) continue; const p = posAt(path, b.s); if (Math.hypot(p.x - x, p.y - y) < D * 0.9) { hitAt = [x, y]; break; } }
+      if (hitAt) break;
+    }
+    ctx.strokeStyle = G.aimT > 0 ? "rgba(255,215,106,.9)" : "rgba(255,255,255,.28)"; ctx.lineWidth = G.aimT > 0 ? 3 : 2; ctx.setLineDash([6, 10]);
+    ctx.beginPath(); ctx.moveTo(sx + Math.cos(G.aim) * 50, sy + Math.sin(G.aim) * 50); ctx.lineTo(x, y); ctx.stroke(); ctx.setLineDash([]);
+  }
+  for (const b of G.balls) {
+    if (b.s < 0) continue;
+    const p = posAt(path, b.s);
+    let x = p.x, y = p.y;
+    if (b.insT > 0) { const t = 1 - b.insT / 0.1; x = b.fx + (p.x - b.fx) * t; y = b.fy + (p.y - b.fy) * t; }
+    ctx.save(); ctx.translate(x, y); ctx.rotate(b.s / R * 0.5);
+    ctx.drawImage(sprites[b.c], -R - 1, -R - 1, D + 2, D + 2);
+    ctx.restore();
+    if (b.power) drawPowerIcon(b.power, x, y);
+  }
+  for (const sh of G.shots) ctx.drawImage(sprites[sh.c], sh.x - R, sh.y - R, D, D);
+  drawShooter(sx, sy);
+  for (const p of G.parts) { ctx.globalAlpha = clamp(p.life * 1.5, 0, 1); ctx.fillStyle = p.c; ctx.beginPath(); ctx.arc(p.x, p.y, 4, 0, 7); ctx.fill(); }
+  ctx.globalAlpha = 1;
+  ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  for (const t of G.texts) {
+    ctx.globalAlpha = clamp(t.t, 0, 1);
+    ctx.font = "800 26px 'Baloo 2', 'Trebuchet MS', sans-serif";
+    ctx.lineWidth = 5; ctx.strokeStyle = "rgba(0,0,0,.6)"; ctx.strokeText(t.txt, t.x, t.y);
+    ctx.fillStyle = t.gold ? "#ffd76a" : "#fff"; ctx.fillText(t.txt, t.x, t.y);
+  }
+  ctx.globalAlpha = 1;
+  const act = [];
+  if (G.slowT > 0) act.push("Yavaşlatma " + G.slowT.toFixed(0));
+  if (G.revT > 0) act.push("Geri itme " + G.revT.toFixed(0));
+  if (G.aimT > 0) act.push("Nişangâh " + G.aimT.toFixed(0));
+  if (act.length) { ctx.font = "700 20px 'Baloo 2', sans-serif"; ctx.fillStyle = "#ffd76a"; ctx.fillText(act.join("  ·  "), FW / 2, FH - 30); }
+}
+function drawPowerIcon(p, x, y) {
+  ctx.save(); ctx.translate(x, y);
+  ctx.fillStyle = "rgba(255,255,255,.92)"; ctx.strokeStyle = "rgba(0,0,0,.6)"; ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.arc(0, 0, 9, 0, 7); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = "#1a1a1a"; ctx.strokeStyle = "#1a1a1a"; ctx.lineWidth = 2;
+  if (p === "yavas") { ctx.beginPath(); ctx.moveTo(-4, -5); ctx.lineTo(4, -5); ctx.lineTo(-4, 5); ctx.lineTo(4, 5); ctx.closePath(); ctx.fill(); }
+  else if (p === "geri") { ctx.beginPath(); ctx.moveTo(5, -5); ctx.lineTo(-4, 0); ctx.lineTo(5, 5); ctx.closePath(); ctx.fill(); }
+  else if (p === "bomba") { ctx.beginPath(); ctx.arc(0, 1, 4.5, 0, 7); ctx.fill(); ctx.beginPath(); ctx.moveTo(2, -3); ctx.lineTo(5, -6); ctx.stroke(); }
+  else { ctx.beginPath(); ctx.arc(0, 0, 5, 0, 7); ctx.stroke(); ctx.beginPath(); ctx.moveTo(-7, 0); ctx.lineTo(7, 0); ctx.moveTo(0, -7); ctx.lineTo(0, 7); ctx.stroke(); }
+  ctx.restore();
+}
+function drawShooter(sx, sy) {
+  ctx.save(); ctx.translate(sx, sy);
+  const gr = ctx.createRadialGradient(-10, -12, 6, 0, 0, 56);
+  gr.addColorStop(0, "#fff1c4"); gr.addColorStop(0.5, "#d9a441"); gr.addColorStop(1, "#7a5212");
+  ctx.fillStyle = "rgba(0,0,0,.35)"; ctx.beginPath(); ctx.arc(4, 6, 54, 0, 7); ctx.fill();
+  ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(0, 0, 52, 0, 7); ctx.fill();
+  ctx.strokeStyle = "#5a3c0e"; ctx.lineWidth = 2;
+  for (let k = 0; k < 12; k++) { const a = k * Math.PI / 6; ctx.beginPath(); ctx.arc(Math.cos(a) * 44, Math.sin(a) * 44, 4, 0, 7); ctx.stroke(); }
+  ctx.rotate(G.aim);
+  ctx.fillStyle = "#1d3f8f"; ctx.beginPath(); ctx.ellipse(18, 0, 36, 24, 0, 0, 7); ctx.fill();
+  ctx.fillStyle = "#f6f1e7"; ctx.beginPath(); ctx.ellipse(18, 0, 27, 17, 0, 0, 7); ctx.fill();
+  ctx.fillStyle = "#4fa3e8"; ctx.beginPath(); ctx.arc(22, 0, 12, 0, 7); ctx.fill();
+  ctx.fillStyle = "#0b1426"; ctx.beginPath(); ctx.arc(24, 0, 6, 0, 7); ctx.fill();
+  ctx.drawImage(sprites[G.cur], 46 - R, -R, D, D);
+  ctx.restore();
+  ctx.drawImage(sprites[G.next], sx - 12, sy + 26, 24, 24);
+  ctx.strokeStyle = "rgba(255,255,255,.6)"; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(sx, sy + 38, 13, 0, 7); ctx.stroke();
+}
+function drawMenuBg() {
+  ctx.setTransform(scale * dpr, 0, 0, scale * dpr, 0, 0);
+  const gr = ctx.createRadialGradient(FW / 2, FH / 2, 80, FW / 2, FH / 2, 760);
+  gr.addColorStop(0, "#12304f"); gr.addColorStop(1, "#0d1b2e");
+  ctx.fillStyle = gr; ctx.fillRect(0, 0, FW, FH);
+  ctx.globalAlpha = 0.14; ctx.strokeStyle = "#1fb5a8"; ctx.lineWidth = 2;
+  for (let y = 0; y <= FH + 90; y += 90) for (let x = (y / 90) % 2 ? 45 : 0; x <= FW + 90; x += 90) { drawStar(ctx, x, y, 30); ctx.stroke(); }
+  ctx.globalAlpha = 1;
+}
+
+function toField(e) { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) / r.width * FW, (e.clientY - r.top) / r.height * FH]; }
+let press = null;
+function aimAt(x, y) { const [sx, sy] = G.map.shooter; G.aim = Math.atan2(y - sy, x - sx); }
+cv.addEventListener("pointerdown", e => {
+  if (G.mode !== "play") return;
+  e.preventDefault();
+  const [x, y] = toField(e), [sx, sy] = G.map.shooter;
+  if (Math.hypot(x - sx, y - sy) < 62) { press = { swap: true, id: e.pointerId }; return; }
+  press = { swap: false, id: e.pointerId };
+  aimAt(x, y);
+  try { cv.setPointerCapture(e.pointerId); } catch (er) {}
+});
+cv.addEventListener("pointermove", e => {
+  if (G.mode !== "play") return;
+  const [x, y] = toField(e);
+  if (press && !press.swap) aimAt(x, y);
+  else if (!press && e.pointerType === "mouse") aimAt(x, y);
+});
+cv.addEventListener("pointerup", e => {
+  if (!press || e.pointerId !== press.id) return;
+  if (press.swap) swap(); else fire();
+  press = null;
+});
+cv.addEventListener("pointercancel", () => { press = null; });
+cv.addEventListener("contextmenu", e => { e.preventDefault(); swap(); });
+window.addEventListener("keydown", e => {
+  if (e.code === "Space") { e.preventDefault(); swap(); }
+  if (e.code === "KeyP" || e.code === "Escape") togglePause();
+  if (G.mode === "play" && (e.code === "ArrowLeft" || e.code === "ArrowRight")) G.aim += e.code === "ArrowLeft" ? -0.06 : 0.06;
+  if (G.mode === "play" && (e.code === "ArrowUp" || e.code === "Enter")) fire();
+});
+
+let hudT = 0, last = performance.now();
+function loop(now) {
+  const dt = Math.min(0.033, (now - last) / 1000); last = now;
+  if (G.mode === "play") update(dt);
+  else if (G.mode === "lose") {
+    G.endT += dt;
+    for (const b of G.balls) b.s += 900 * dt;
+    G.balls = G.balls.filter(b => b.s < G.path.L + 20);
+    if ((!G.balls.length || G.endT > 2.5) && $("result").hidden) { G.mode = "lost"; lose(); }
+  }
+  if (G.mode === "won" || G.mode === "lost" || G.mode === "lose") {
+    for (const p of G.parts) { p.x += p.vx * dt; p.y += p.vy * dt; p.life -= dt; }
+    G.parts = G.parts.filter(p => p.life > 0);
+  }
+  hudT -= dt;
+  if (hudT <= 0 && G.path) {
+    hudT = 0.1;
+    $("score").textContent = G.score;
+    const cleared = G.total ? (G.total - G.spawnLeft - G.balls.length) / G.total : 0;
+    $("progBar").style.width = clamp(cleared * 100, 0, 100).toFixed(1) + "%";
+  }
+  if (G.mode !== "menu") draw(); else { ctx.setTransform(1, 0, 0, 1, 0, 0); drawMenuBg(); }
+  requestAnimationFrame(loop);
+}
+resize();
+renderMenu();
+requestAnimationFrame(loop);
+window.__bz = { G, MAPS, buildPath, posAt, D, FW, FH, fire, swap, startMap, DIFF, setDiff: d => { diff = d; } };
+})();
+</script>
+
+<script>if("serviceWorker" in navigator&&location.protocol==="https:")navigator.serviceWorker.register("sw.js").catch(()=>{});</script>
+</body>
+</html>
