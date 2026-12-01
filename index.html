@@ -120,9 +120,9 @@ const COLORS = [
   { c: "#a45fd6", d: "#56287f", l: "#e8cdfb" }
 ];
 const DIFF = {
-  kolay: { colors: 5, speed: 38, count: 62, grow: 5, rush: 22, guide: true, same: 0.34 },
-  orta:  { colors: 5, speed: 43.5, count: 70, grow: 6, rush: 25, guide: false, same: 0.31 },
-  zor:   { colors: 6, speed: 50.4, count: 82, grow: 6, rush: 28, guide: false, same: 0.29 }
+  kolay: { colors: 5, speed: 44, count: 70, grow: 6, rush: 25, guide: true, same: 0.31 },
+  orta:  { colors: 5, speed: 50, count: 80, grow: 6, rush: 28, guide: false, same: 0.28 },
+  zor:   { colors: 6, speed: 57, count: 92, grow: 7, rush: 31, guide: false, same: 0.26 }
 };
 const POWERS = { yavas: { label: "Yavaşlatma", dur: 6 }, geri: { label: "Geri itme", dur: 3 }, bomba: { label: "Bomba" }, nisan: { label: "Nişangâh", dur: 10 } };
 
@@ -453,7 +453,7 @@ function update(dt) {
   G.dangerT = danger ? G.dangerT + dt : 0;
   let v = G.rushLeft > 0 ? 260 : G.speed;
   if (G.slowT > 0) v *= 0.35;
-  if (danger && G.rushLeft <= 0) v *= 0.75;
+  if (danger && G.rushLeft <= 0) v *= 0.85;
   if (!balls.length && G.spawnLeft <= 0) v = 0;
 
   const gaps = [];
