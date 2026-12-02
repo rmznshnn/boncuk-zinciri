@@ -165,16 +165,14 @@ function rectSpiral(x0, y0, x1, y1, gap, minHalfW) {
   return c;
 }
 const MAPS = [
-  { name: "Sarmal", hard: 1.14, shooter: [360, 575], tint: ["#0d2b4a", "#0a1a2e", "#1f5f8b"], build() {
+  { name: "Sarmal", hard: 0.95, shooter: [360, 575], tint: ["#0d2b4a", "#0a1a2e", "#1f5f8b"], build() {
     const cx = 360, cy = 575;
     return PB(360, -20).to(360, 255).fn(t => { const a = -Math.PI / 2 + t * Math.PI * 2 * 2.05, r = 320 - 168 * t; return [cx + Math.cos(a) * r, cy + Math.sin(a) * r]; }, 900).pts;
   } },
-  { name: "Yılan", shooter: [360, 945], tint: ["#123d2f", "#0a1f19", "#2b7a5c"], build() {
-    const P = Math.PI;
-    return PB(-20, 130).to(620, 130).arc(620, 210, 80, -P / 2, P / 2).to(100, 290).arc(100, 370, 80, -P / 2, -3 * P / 2)
-      .to(620, 450).arc(620, 530, 80, -P / 2, P / 2).to(100, 610).arc(100, 690, 80, -P / 2, -3 * P / 2).to(560, 770).pts;
+  { name: "Yılan", hard: 0.82, shooter: [360, 600], tint: ["#123d2f", "#0a1f19", "#2b7a5c"], build() {
+    return wiggle(rounded([[-20, 130], [650, 130], [650, 1000], [70, 1000], [70, 300], [230, 300]], 70), 22, 130, 90);
   } },
-  { name: "Kalp", shooter: [360, 640], tint: ["#4a1424", "#240a12", "#8b2f4a"], build() {
+  { name: "Kalp", hard: 0.9, shooter: [360, 640], tint: ["#4a1424", "#240a12", "#8b2f4a"], build() {
     const s = 19, cx = 360, cy = 600;
     const hp = t => [cx + s * 16 * Math.pow(Math.sin(t), 3), cy - s * (13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t))];
     let t0 = 0.3, yMin = 1e9;
@@ -188,41 +186,49 @@ const MAPS = [
     for (const p of sm.slice(1)) b.pts.push(p);
     return b.pts;
   } },
-  { name: "Salyangoz", shooter: [360, 905], tint: ["#3b2a12", "#1d140a", "#8a6a2a"], build() {
+  { name: "Salyangoz", hard: 0.95, shooter: [360, 905], tint: ["#3b2a12", "#1d140a", "#8a6a2a"], build() {
     const cx = 360, cy = 430;
     return PB(-20, 430).to(60, 430).fn(t => { const a = Math.PI + t * Math.PI * 2 * 1.75, r = 300 - 190 * t; return [cx + Math.cos(a) * r, cy + Math.sin(a) * r]; }, 900).pts;
   } },
-  { name: "Zikzak", shooter: [360, 945], tint: ["#25234a", "#121126", "#4d4a96"], build() {
-    const P = Math.PI, amp = 58;
-    const zig = (x0, x1, y, n) => { const c = []; for (let k = 0; k <= n; k++) c.push([x0 + (x1 - x0) * k / n, y + (k === 0 || k === n ? 0 : (k % 2 ? -amp : amp))]); return c; };
-    const add = (b, pts) => { for (const p of pts.slice(1)) b.pts.push(p); };
-    const b1 = rounded(zig(-20, 580, 200, 6), 26), b = PB(b1[0][0], b1[0][1]); add(b, b1);
-    b.arc(580, 330, 130, -P / 2, P / 2); add(b, rounded(zig(580, 140, 460, 6), 26));
-    b.arc(140, 590, 130, -P / 2, -3 * P / 2); add(b, rounded(zig(140, 560, 720, 4), 26));
-    return b.pts;
+  { name: "Zikzak", hard: 0.9, shooter: [360, 560], tint: ["#25234a", "#121126", "#4d4a96"], build() {
+    return rounded([[110, -20], [70, 140], [150, 230], [70, 320], [150, 410], [70, 500], [150, 590], [70, 680], [150, 770], [70, 860], [120, 960],
+      [210, 1010], [300, 930], [390, 1010], [480, 930], [570, 1010], [640, 950], [650, 860], [570, 770], [650, 680], [570, 590], [650, 500], [570, 410], [650, 320], [590, 230]], 30);
   } },
-  { name: "Kare Kuyu", shooter: [360, 575], tint: ["#0e3a40", "#071d20", "#23808a"], build() {
+  { name: "Kare Kuyu", hard: 0.74, shooter: [360, 575], tint: ["#0e3a40", "#071d20", "#23808a"], build() {
     return rounded(rectSpiral(60, 140, 660, 1010, 80, 150), 40);
   } },
-  { name: "Dalgalı Halka", shooter: [360, 570], tint: ["#3a1240", "#1c0920", "#7c3087"], build() {
+  { name: "Dalgalı Halka", hard: 0.96, shooter: [360, 570], tint: ["#3a1240", "#1c0920", "#7c3087"], build() {
     const cx = 360, cy = 570, turns = 1.6;
     return PB(360, -20).to(360, 570 - 315).fn(t => { const th = t * Math.PI * 2 * turns, a = -Math.PI / 2 + th, r = 315 - 175 * t + 17 * Math.sin(7 * th); return [cx + Math.cos(a) * r, cy + Math.sin(a) * r]; }, 1000).pts;
   } },
-  { name: "Dalga", shooter: [360, 925], tint: ["#0b3550", "#061a28", "#2a7fb0"], build() {
+  { name: "Dalga", hard: 0.92, shooter: [360, 925], tint: ["#0b3550", "#061a28", "#2a7fb0"], build() {
     const P = Math.PI, amp = 35;
     const wave = (y, x0, x1) => t => [x0 + (x1 - x0) * t, y + amp * Math.sin(t * 3 * P)];
     return PB(-20, 170).to(160, 170).fn(wave(170, 160, 560), 200).arc(560, 290, 120, -P / 2, P / 2).fn(wave(410, 560, 160), 200)
       .arc(160, 530, 120, -P / 2, -3 * P / 2).fn(wave(650, 160, 560), 200).pts;
   } },
-  { name: "Girdap", hard: 1.14, shooter: [360, 620], tint: ["#402510", "#1f1208", "#9a5a22"], build() {
+  { name: "Girdap", hard: 1, shooter: [360, 620], tint: ["#402510", "#1f1208", "#9a5a22"], build() {
     const cx = 360, cy = 620, a0 = -5 * Math.PI / 6;
     const st = [cx + Math.cos(a0) * 300, cy + Math.sin(a0) * 300];
     return PB(-20, 678).to(st[0], st[1]).fn(t => { const a = a0 + t * Math.PI * 2 * 1.6, r = 300 - 152 * t; return [cx + Math.cos(a) * r, cy + Math.sin(a) * r]; }, 900).pts;
   } },
-  { name: "Labirent", shooter: [360, 565], tint: ["#1a1a1a", "#0b0b0b", "#6b5a3a"], build() {
+  { name: "Labirent", hard: 0.66, shooter: [360, 565], tint: ["#1a1a1a", "#0b0b0b", "#6b5a3a"], build() {
     return rounded(rectSpiral(50, 110, 670, 1030, 66, 120), 33);
   } }
 ];
+const ORDER = ["Sarmal", "Girdap", "Kalp", "Salyangoz", "Dalga", "Dalgalı Halka", "Kare Kuyu", "Yılan", "Zikzak", "Labirent"];
+MAPS.sort((a, b) => ORDER.indexOf(a.name) - ORDER.indexOf(b.name));
+function wiggle(pts, amp, wl, skip) {
+  const out = [], n = pts.length; let s = 0;
+  for (let i = 0; i < n; i++) {
+    if (i) s += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+    const a = pts[Math.max(0, i - 3)], b = pts[Math.min(n - 1, i + 3)], dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1;
+    const k = s < skip ? 0 : Math.min(1, (s - skip) / 60);
+    const o = amp * k * Math.sin((s - skip) / wl * 2 * Math.PI);
+    out.push([pts[i][0] - dy / l * o, pts[i][1] + dx / l * o]);
+  }
+  return out;
+}
 function buildPath(raw) {
   const xs = [], ys = [], cum = [0];
   for (let i = 0; i < raw.length; i++) { xs.push(raw[i][0]); ys.push(raw[i][1]); if (i) cum.push(cum[i - 1] + Math.hypot(xs[i] - xs[i - 1], ys[i] - ys[i - 1])); }
